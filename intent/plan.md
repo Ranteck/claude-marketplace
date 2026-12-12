@@ -6,9 +6,10 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 `intent/spec.md` e `intent/plan.md`. Nuevos:
 - `.claude-plugin/marketplace.json` con `name` `ranteck` (pendiente de Denis: Claude Code 2.1.346
   rechaza `claude-marketplace` como nombre reservado; el repo conserva su nombre), `description` y
-  siete entradas, cada una con `description` y fuente externa
-  (ninguna fuente de texto relativa):
-  - `project-supervisor`: `github` → `Ranteck/project-supervisor`.
+  siete entradas, cada una con `description` y fuente `url` o `git-subdir` con URL
+  `https://github.com/...git` (con `owner/repo`, `/plugin` prueba SSH y no cae a HTTPS; ninguna
+  fuente de texto relativa):
+  - `project-supervisor`: `url` → `Ranteck/project-supervisor`.
   - `handoff-clear`, `orquestar`, `supervisar`: `git-subdir` → su carpeta del monorepo; tienen
     `plugin.json`, así que la entrada no declara componentes.
   - `ai-native-sdlc`: `git-subdir`, sin `plugin.json`; la entrada es el manifiesto:
@@ -18,7 +19,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
     es la carpeta, no el monorepo).
   - `jam-noctura`: `git-subdir`; `skills` con las tres carpetas (`./skills/turno-noche`,
     `./skills/despertador-limite`, `./skills/apagado-seguro`).
-  - `graph-engineer`: `github` → `Ranteck/graph-engineer` (`develop`);
+  - `graph-engineer`: `url` → `Ranteck/graph-engineer` (`develop`);
     `skills: ["./skills/graph-engineer"]`, sin `.claude/skills/`.
 - `README.md`: cada plugin con qué hace, repo e instalación; el `@` import de `house-rules`;
   aviso de no combinar `project-supervisor` con sus partes sueltas ni con su marketplace propio;
@@ -32,7 +33,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 | Test (comportamiento observable) | REQ que cubre |
 | --- | --- |
 | `claude plugin validate` pasa; el marketplace agregado lista los siete con `description` | REQ-1 |
-| Los árboles de todos los commits a publicar tienen solo las rutas permitidas; toda fuente es `github` o `git-subdir` | REQ-2 |
+| Los árboles de todos los commits a publicar tienen solo las rutas permitidas; toda fuente es `url` o `git-subdir` con `https://` | REQ-2 |
 | Inventario de `project-supervisor` del catálogo igual al de su marketplace propio (skills, cinco agentes, hook) | REQ-3 |
 | `ai-native-sdlc` suelto: con un `intent/intent.md` ficticio con marcador, el marcador sale una sola vez en una sesión nueva; ninguna otra skill del monorepo | REQ-4 |
 | Inventario exacto de `handoff-clear`, `orquestar`, `supervisar` y las tres skills de `jam-noctura`; `supervisar-orca` ausente | REQ-5 |
@@ -63,7 +64,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
   componentes.
 - Las fuentes siguen `main` y `develop`: quien instala recibe el último push sin revisión
   (riesgo aceptado; el mismo modelo que el marketplace propio).
-- `git-subdir` necesita clon parcial; si falla, usar el espejo con `github`, tras comprobar que
+- `git-subdir` necesita clon parcial; si falla, usar el espejo con `url`, tras comprobar que
   coincide con el monorepo y repetir los tests.
 
 ## Prueba
