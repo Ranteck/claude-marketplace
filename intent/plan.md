@@ -42,7 +42,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 | `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; ningún plugin fuera de los ocho del catálogo, así que las skills personales quedan fuera sin nombrarlas | REQ-6 |
 | El README tiene los ocho plugins, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
 | La línea de base del monorepo es ancestro de su `main` y ningún commit posterior es de este catálogo (otros intents lo avanzan) | REQ-8 |
-| `avance.md` registra el OK de Denis para crear el repo y cada borrado, y el aviso de cada push | REQ-10 |
+| `avance.md` registra el OK de Denis para crear el repo y cada borrado, y el `status` que avisó cada push al supervisor, mandado antes del push que cubre | REQ-10 |
 
 ## Orden de trabajo
 1. **Catálogo, README y test** (REQ-1 a 8). Worker Codex medio; commit por parte; corre
@@ -75,3 +75,8 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 - `tests/probar-catalogo` local (paso 1) y contra GitHub (paso 3): REQ-1 a 7.
 - Auditoría de los commits del monorepo desde la línea de base, en el test: REQ-8.
 - `avance.md` con los OK: REQ-10.
+
+## Cambios
+- 2026-12-12: la fila REQ-10 precisa que cada push se avisa con un `status` mandado antes del
+  push, para que el registro en `avance.md` no dependa de sí mismo. Origen: prueba final 1
+  (task_b0ec206bac13).

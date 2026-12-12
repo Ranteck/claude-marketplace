@@ -15,6 +15,12 @@
 - 2026-12-12: el dueño del catálogo figura como `Ranteck`; el LICENSE conserva el nombre de sus
   otros repos públicos (msg_771e61e70ae7).
 
+## Avisos de push (REQ-10)
+- `af412fc` (creación de `main` en `Ranteck/claude-marketplace`) y `b37d812` (LICENSE en
+  `Ranteck/writer-anti-ai`): msg_d423428c3ad9.
+- `e396a03` y `5b3a5dd`: msg_4a1deac0bcaa.
+- Commits posteriores a `5b3a5dd` (registro de la prueba final 1 y este arreglo): msg_6b16cb043467.
+
 ## 2026-12-12 · prueba final · run run_a49061a131db · task_b0ec206bac13
 prueba final: falla · commit 5b3a5dd54d3559f0ab9050939c78286c754024f3
 Única causa: una línea no cumple en la revisión de cierre (plan.md:45, avisos de push sin registrar en avance.md). Todos los comandos salieron con 0 y todos los escenarios pasan.
