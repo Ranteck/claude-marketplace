@@ -20,6 +20,8 @@
   `Ranteck/writer-anti-ai`): msg_d423428c3ad9.
 - `e396a03` y `5b3a5dd`: msg_4a1deac0bcaa.
 - Commits posteriores a `5b3a5dd` (registro de la prueba final 1 y este arreglo): msg_6b16cb043467.
+- Reescritura de `8f393d3` y `96d8b67` sin los nombres (force push) y registro de la prueba
+  final 2: msg_418a7c12ec36.
 
 ## 2026-12-12 · prueba final · run run_a49061a131db · task_b0ec206bac13
 prueba final: falla · commit 5b3a5dd54d3559f0ab9050939c78286c754024f3
@@ -61,3 +63,19 @@ Revisión de cierre (la hice yo y no un agente en contexto nuevo, porque el brie
 - Finalización · "intent, spec y plan en Estado: aceptado, el plan hecho y nada sin commitear" → no cumple · los tres están aceptados (intent.md:2, spec.md:2, plan.md:2) y ~/Proyectos/claude-marketplace está limpio en 5b3a5dd, igual a origin/main; pero plan.md:45 (REQ-10) pide que avance.md registre "el aviso de cada push" y no hay ningún registro de los dos pushes a main posteriores a su creación.
 
 Pendiente: anotar en avance.md el aviso de los pushes de e396a03 y 5b3a5dd (o enmendar plan.md:45) y repetir la prueba. El clon y los perfiles temporales están borrados.
+
+## 2026-12-12 · prueba final · run run_a49061a131db · task_9d6eb3bbc294
+Informe redactado: sin los nombres de las skills personales ni el apellido (3b).
+
+prueba final: falla · commit 96d8b67f05ed51633fb9042f131e25784577ef29
+claude plugin validate --strict . → exit 0
+timeout 900 ./tests/probar-catalogo Ranteck/claude-marketplace --monorepo /home/denis/Proyectos/project-supervisor --base 3657d04 → exit 0 (REQ-1 a REQ-8 ok)
+REQ-1 marketplace add + list --available (8 plugins de ranteck con descripción) → pasa
+REQ-4 ai-native-sdlc suelto: 1 hook_response SessionStart con marcador; details sin supervisar ni orquestar → pasa (la sesión sale con 1 porque el perfil temporal no tiene login)
+REQ-7 House Rules (curl install.sh y @HOUSE-RULES.md, sin plugin house-rules en el README ni en marketplace.json) → pasa
+Enlaces https del README (14) → pasa, todos 200
+writer-anti-ai license → pasa (MIT)
+Historial sin los nombres de las skills personales y el nombre completo solo en LICENSE → falla: el commit 8f393d3 agregó intent/avance.md:37 («git log --all -p: 0 coincidencias de los nombres de las skills personales; el nombre completo aparece en archivos solo en LICENSE…»), que contiene esos nombres y el apellido. Sigue en HEAD y ya es público en GitHub. Para arreglarlo hay que reescribir esa línea sin citar los nombres, y también el historial, porque git log --all -p lo incluye.
+REQ-2 fuentes url/git-subdir con https://github.com/...git, ninguna relativa → pasa
+Revisión de cierre → no hecha: se cortó por límite de uso y no hay líneas de revisión. Hay que repetirla después del arreglo.
+Clon y perfiles temporales borrados.
