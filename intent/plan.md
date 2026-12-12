@@ -6,7 +6,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 `intent/spec.md` e `intent/plan.md`. Nuevos:
 - `.claude-plugin/marketplace.json` con `name` `ranteck` (Denis, msg_77c0f78ac55c: Claude Code 2.1.346
   rechaza `claude-marketplace` como nombre reservado; el repo conserva su nombre), `description` y
-  siete entradas, cada una con `description` y fuente `url` o `git-subdir` con URL
+  ocho entradas, cada una con `description` y fuente `url` o `git-subdir` con URL
   `https://github.com/...git` (con `owner/repo`, `/plugin` prueba SSH y no cae a HTTPS; ninguna
   fuente de texto relativa):
   - `project-supervisor`: `url` → `Ranteck/project-supervisor`.
@@ -21,6 +21,8 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
     `./skills/despertador-limite`, `./skills/apagado-seguro`).
   - `graph-engineer`: `url` → `Ranteck/graph-engineer` (`develop`);
     `skills: ["./skills/graph-engineer"]`, sin `.claude/skills/`.
+  - `writer-anti-ai`: `url` → `Ranteck/writer-anti-ai` (`master`);
+    `skills: ["./anti-ai-writing-tics"]`.
 - `README.md`: cada plugin con qué hace, repo e instalación; el `@` import de `house-rules`;
   aviso de no combinar `project-supervisor` con sus partes sueltas ni con su marketplace propio;
   dependencias de `supervisar` suelto (`ai-native-sdlc`, `handoff-clear`); prerrequisito Codex
@@ -32,19 +34,21 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 
 | Test (comportamiento observable) | REQ que cubre |
 | --- | --- |
-| `claude plugin validate` pasa; el marketplace agregado lista los siete con `description` | REQ-1 |
+| `claude plugin validate` pasa; el marketplace agregado lista los ocho con `description` | REQ-1 |
 | Los árboles de todos los commits a publicar tienen solo las rutas permitidas; toda fuente es `url` o `git-subdir` con `https://` | REQ-2 |
 | Inventario de `project-supervisor` del catálogo igual al de su marketplace propio (skills, cinco agentes, hook) | REQ-3 |
 | `ai-native-sdlc` suelto: con un `intent/intent.md` ficticio con marcador, el marcador sale una sola vez en una sesión nueva; ninguna otra skill del monorepo | REQ-4 |
 | Inventario exacto de `handoff-clear`, `orquestar`, `supervisar` y las tres skills de `jam-noctura`; `supervisar-orca` ausente | REQ-5 |
-| `graph-engineer` trae su skill y no `invariant-check`; las tres skills personales ausentes | REQ-6 |
-| El README tiene cada plugin, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
+| `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; las skills personales ausentes | REQ-6 |
+| El README tiene los ocho plugins, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
 | SHA y `status` del monorepo iguales a la línea de base tomada antes del paso 1 | REQ-8 |
 | `avance.md` registra un OK de Denis por creación, push, merge y cada borrado | REQ-10 |
 
 ## Orden de trabajo
 1. **Catálogo, README y test** (REQ-1 a 8). Worker Codex medio; commit por parte; corre
    `tests/probar-catalogo` contra el directorio local.
+1b. **Sumar `writer-anti-ai`** (REQ-6, enmienda del 2026-12-12): entrada, fila del README y
+   test. Worker Codex medio.
 2. **Concilio** (solo lectura) y un agente nuevo que intente romperlo (6.4).
 3. **Publicar** (REQ-10), con un OK por cosa: crear `Ranteck/claude-marketplace` público y
    pushear; repetir `tests/probar-catalogo` contra GitHub.

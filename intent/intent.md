@@ -58,3 +58,10 @@ Ninguna.
   "Es solo un catálogo, un `marketplace.json` y un README". Fable: sin versionar se pierden con el
   clon y `tests/probar-catalogo` es lo único que detecta una entrada rota. Aprobado
   (msg_d3d33bf3b9fc, 3a).
+- 2026-12-12: el catálogo apunta a todas las skills que Denis desarrolla, con sugerencias sobre lo
+  que repite `project-supervisor`. Denis: "in my marketplace should be my entire catalog of my
+  skills, what I develop. Also should be suggestions whether any catalog repeats in my project
+  supervisor" (msg_7d4f438619cd). Tras el inventario decidió (msg_241bccd7a8df): entra
+  `writer-anti-ai` además de `graph-engineer`; quedan el bundle y las piezas sueltas, con aviso
+  de duplicado en el README; no entra ninguna skill de trabajo ni personal
+  (msg_ac19fd1525c7). Lo demás de Ranteck no es instalable en Claude Code.
