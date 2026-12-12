@@ -22,6 +22,7 @@
 - Commits posteriores a `5b3a5dd` (registro de la prueba final 1 y este arreglo): msg_6b16cb043467.
 - Reescritura de `8f393d3` y `96d8b67` sin los nombres (force push) y registro de la prueba
   final 2: msg_418a7c12ec36.
+- Registro de la prueba final 3: msg_1ef36ae097cc.
 
 ## 2026-12-12 · prueba final · run run_a49061a131db · task_b0ec206bac13
 prueba final: falla · commit 5b3a5dd54d3559f0ab9050939c78286c754024f3
@@ -78,4 +79,40 @@ writer-anti-ai license → pasa (MIT)
 Historial sin los nombres de las skills personales y el nombre completo solo en LICENSE → falla: el commit 8f393d3 agregó intent/avance.md:37 («git log --all -p: 0 coincidencias de los nombres de las skills personales; el nombre completo aparece en archivos solo en LICENSE…»), que contiene esos nombres y el apellido. Sigue en HEAD y ya es público en GitHub. Para arreglarlo hay que reescribir esa línea sin citar los nombres, y también el historial, porque git log --all -p lo incluye.
 REQ-2 fuentes url/git-subdir con https://github.com/...git, ninguna relativa → pasa
 Revisión de cierre → no hecha: se cortó por límite de uso y no hay líneas de revisión. Hay que repetirla después del arreglo.
+Clon y perfiles temporales borrados.
+
+## 2026-12-12 · prueba final · run run_a49061a131db · task_2918369e581c
+prueba final: aprueba · commit c48e7c8f3b3de604be3a48d4174ae338c3ec92b6
+git rev-parse HEAD → exit 0 (SHA esperado)
+git status --porcelain → exit 0 (vacío al inicio y al cierre)
+claude plugin validate --strict . → exit 0
+timeout 900 ./tests/probar-catalogo Ranteck/claude-marketplace --monorepo /home/denis/Proyectos/project-supervisor --base 3657d044107e5c1ee55fd49bddc2e3203282fce8 → exit 0
+Marketplace en perfil temporal → pasa · alta exit 0, ocho plugins distintos de ranteck con descripción.
+ai-native-sdlc suelto → pasa · un hook_response de SessionStart con el marcador, plugin details muestra una skill y ninguna de supervisar ni orquestar. La sesión terminó con exit 1 por falta de login después de emitir el evento.
+House Rules en README → pasa · README.md:34-44 documenta el comando y el import, sin entrada de plugin.
+Enlaces HTTPS del README → pasa · 14 URL distintas devolvieron HTTP 200.
+Licencia de writer-anti-ai → pasa · gh api devolvió MIT.
+Historial del clon y owner.name → pasa · git log --all -p con grep -i -F -f y auditoría de 19 árboles sin coincidencias fuera de la excepción; la cuarta cadena aparece en LICENSE y owner.name es Ranteck.
+Fuentes del catálogo → pasa · ocho fuentes url o git-subdir con URL HTTPS de GitHub terminada en .git.
+Revisión de cierre · realizada por este worker, sin subagentes, según el brief.
+Resultado esperado · «se agrega una vez y desde el que se instala cada cosa por separado» → cumple · el listado y las ocho instalaciones desde GitHub funcionaron en perfiles temporales.
+Resultado esperado · «Es solo un catálogo (sin código de plugins)» → cumple · git ls-files mostró manifiesto, README, LICENSE, intent/ y tests/. Las ocho entradas apuntan a sus repos de origen. El bundle cargó las mismas siete skills, cinco agentes y hook que desde su propio marketplace.
+Resultado esperado · «house-rules no es plugin» → cumple · README.md:34-44 y catálogo. El instalador creó los dos archivos y sus imports en un perfil temporal.
+Resultado esperado · «Los perfiles de Denis no instalan nada del catálogo» → no verificable · el brief excluye los perfiles reales.
+Restricciones · «No se mueve código entre repos ni se pierden historial, estrellas o espejos; ningún repo se borra ni archiva» → no verificable · el catálogo referencia código externo y los seis repos relevantes consultados figuran activos en GitHub. Sin línea de base completa de historial, estrellas y espejos.
+Restricciones · «Se implementa recién cuando cierre house-rules-fuera» → cumple · el monorepo lo archivó en 3657d04 el 11/12 a las 19:07 -03. El primer commit del catálogo, 78a3a59, es del 12/12 a las 17:22 -03.
+Restricciones · «Crear, renombrar o archivar repos en GitHub y borrar datos de Denis piden su OK» → no verificable · intent/avance.md:7-16 registra los OK de creación y borrado. Sin acceso a los mensajes originales.
+Restricciones · «Antes de publicar una skill de trabajo se revisa que no exponga datos internos; Denis decide cuáles entran» → cumple · las ocho entradas coinciden con intent/intent.md:61-66 y el historial alcanzable pasó el chequeo de términos.
+Restricciones · «No toca house-rules/, ai-native-sdlc/, supervisar/ ni supervisar-orca/» → cumple · la línea de base es ancestro de main. La suite auditó diez commits del monorepo y la revisión por rutas encontró cambios propios de supervisar, ajenos al catálogo.
+Fuera de alcance · «Hacer de claude-marketplace el monorepo de todo» → cumple · el árbol del commit carece de código de plugins.
+Fuera de alcance · «Convertir house-rules en plugin» → cumple · el manifiesto no tiene esa entrada y README.md:34-44 enlaza el instalador.
+Fuera de alcance · «Skills de terceros y cambiar qué hace cada skill» → cumple · las ocho fuentes pertenecen a Ranteck y GitHub las identifica como repos que no son forks. Las entradas referencian las skills existentes y b37d812 solo agregó LICENSE.
+Preguntas abiertas · «Ninguna» → cumple · intent/intent.md:45-51.
+Cambios 2026-12-11 · «project-supervisor conserva su marketplace propio» y exclusiones → cumple · las dos instalaciones del bundle funcionaron y el catálogo coincide con el inventario enmendado el 12/12.
+Cambios 2026-12-12 · «los perfiles de Denis no usan el catálogo» y «graph-engineer queda en el catálogo para otros» → no verificable · graph-engineer se instaló desde el catálogo y GitHub informa último push el 23/09. El uso y los restos locales quedaron fuera de la verificación de perfiles reales.
+Cambios 2026-12-12 · «el repo publica también intent/ y tests/» → cumple · ambos directorios están versionados en el árbol de HEAD y no incluyen código de plugins.
+Cambios 2026-12-12 · «entra writer-anti-ai además de graph-engineer» y aviso de duplicado → cumple · ambas skills se instalaron desde GitHub. README.md:26 advierte sobre instalaciones combinadas.
+Cambios 2026-12-12 · «commit, push a repos existentes, merge y archivo de un intent terminado van sin pregunta, con aviso» → no verificable · intent/avance.md:18-24 vincula los pushes visibles en GitHub a los avisos. La hora de los avisos depende de los mensajes originales.
+Flujo de punta a punta · «agregar, instalar y abrir una sesión» → cumple · ocho instalaciones desde GitHub, hook con un único marcador y ambos imports de House Rules instalados en perfiles temporales.
+Finalización · «intent, spec y plan en Estado: aceptado, el plan hecho y nada sin commitear» → cumple · intent.md:2, spec.md:2, plan.md:2. intent/avance.md registra el concilio, la publicación y los avisos de push. SHA igual a origin/main y clon limpio. Suite y revisión final completadas.
 Clon y perfiles temporales borrados.
