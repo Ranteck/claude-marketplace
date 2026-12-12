@@ -4,7 +4,7 @@ Estado: aceptado (revisión 3, tras el concilio y la revisión de Fable del 2026
 ## Archivos que cambian
 Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.md`,
 `intent/spec.md` e `intent/plan.md`. Nuevos:
-- `.claude-plugin/marketplace.json` con `name` `ranteck` (pendiente de Denis: Claude Code 2.1.346
+- `.claude-plugin/marketplace.json` con `name` `ranteck` (Denis, msg_77c0f78ac55c: Claude Code 2.1.346
   rechaza `claude-marketplace` como nombre reservado; el repo conserva su nombre), `description` y
   siete entradas, cada una con `description` y fuente `url` o `git-subdir` con URL
   `https://github.com/...git` (con `owner/repo`, `/plugin` prueba SSH y no cae a HTTPS; ninguna
