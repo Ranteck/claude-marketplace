@@ -342,7 +342,7 @@ def install_and_inspect(
 def check_req1(
     cfg: Config,
     neutral_cwd: Path,
-) -> tuple[str, Path, dict, dict[str, dict]]:
+) -> tuple[str, str | None, dict, dict[str, dict]]:
     """Validate manifest, add marketplace, and verify 8 available entries with descriptions."""
     log_progress("Ejecutando REQ-1 (validate, marketplace add y listado)...")
     with tempfile.TemporaryDirectory(prefix="cfg-req1-") as tmp_cfg:
@@ -430,7 +430,10 @@ def check_req1(
 
         available_by_name = {item["name"]: item for item in offered}
         detail = f"validate --strict ok, marketplace '{mkt_name}' agregado con 8 entradas con description"
-        return detail, validate_target, manifest, available_by_name
+        # El README se lee acá porque en modo GitHub la carpeta del marketplace se borra al salir.
+        readme = validate_target / "README.md"
+        readme_text = readme.read_text(encoding="utf-8") if readme.is_file() else None
+        return detail, readme_text, manifest, available_by_name
 
 
 def is_allowed_repo_path(path: str) -> bool:
@@ -662,7 +665,7 @@ def check_req6(
 
 
 def check_req7(
-    marketplace_dir: Path,
+    readme_text: str | None,
     manifest: dict,
     available_by_name: dict[str, dict],
 ) -> str:
@@ -671,10 +674,9 @@ def check_req7(
     if (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ7:
         raise CheckFailure("house-rules no debe existir como entrada de plugin")
 
-    readme_path = marketplace_dir / "README.md"
-    if not readme_path.is_file():
-        raise CheckFailure(f"falta {readme_path}")
-    text = readme_path.read_text(encoding="utf-8")
+    if readme_text is None:
+        raise CheckFailure("el marketplace no trae README.md")
+    text = readme_text
     lines = text.splitlines()
 
     missing_plugins = [name for name in ALL_PLUGIN_NAMES if name not in text]
@@ -773,7 +775,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="neutral-cwd-") as cwd_tmp:
         neutral_cwd = Path(cwd_tmp)
         try:
-            detail1, mkt_dir, manifest, available_by_name = check_req1(cfg, neutral_cwd)
+            detail1, readme_text, manifest, available_by_name = check_req1(cfg, neutral_cwd)
             report("REQ-1", True, detail1)
         except CheckFailure as exc:
             report("REQ-1", False, str(exc))
@@ -786,7 +788,7 @@ def main(argv: list[str]) -> int:
             ("REQ-4", lambda: check_req4(cfg, mkt_name, manifest, neutral_cwd)),
             ("REQ-5", lambda: check_req5(cfg, mkt_name, manifest, available_by_name, neutral_cwd)),
             ("REQ-6", lambda: check_req6(cfg, mkt_name, manifest, available_by_name, neutral_cwd)),
-            ("REQ-7", lambda: check_req7(mkt_dir, manifest, available_by_name)),
+            ("REQ-7", lambda: check_req7(readme_text, manifest, available_by_name)),
             ("REQ-8", lambda: check_req8(cfg, neutral_cwd)),
         ]
         for req, fn in checks:
