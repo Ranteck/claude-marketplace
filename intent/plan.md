@@ -39,7 +39,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 | Inventario de `project-supervisor` del catálogo igual al de su marketplace propio (skills, cinco agentes, hook) | REQ-3 |
 | `ai-native-sdlc` suelto: con un `intent/intent.md` ficticio con marcador, el marcador sale una sola vez en una sesión nueva; ninguna otra skill del monorepo | REQ-4 |
 | Inventario exacto de `handoff-clear`, `orquestar`, `supervisar` y las tres skills de `jam-noctura`; `supervisar-orca` ausente | REQ-5 |
-| `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; las skills personales ausentes | REQ-6 |
+| `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; ningún plugin fuera de los ocho del catálogo, así que las skills personales quedan fuera sin nombrarlas | REQ-6 |
 | El README tiene los ocho plugins, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
 | La línea de base del monorepo es ancestro de su `main` y ningún commit posterior es de este catálogo (otros intents lo avanzan) | REQ-8 |
 | `avance.md` registra el OK de Denis para crear el repo y cada borrado, y el aviso de cada push | REQ-10 |

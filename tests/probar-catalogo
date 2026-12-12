@@ -79,7 +79,6 @@ OWN_MARKETPLACE_NAME = "project-supervisor"
 CATALOG_NAME = "ranteck"
 HOUSE_RULES_INSTALL = "curl -fsSL https://raw.githubusercontent.com/Ranteck/house-rules/main/install.sh | sh"
 FORBIDDEN_PLUGINS_REQ5 = {"supervisar-orca"}
-FORBIDDEN_PLUGINS_REQ6: set[str] = set()
 FORBIDDEN_PLUGINS_REQ7 = {"house-rules"}
 ALL_PLUGIN_NAMES = list(EXPECTED_INVENTORIES.keys())
 
@@ -648,9 +647,10 @@ def check_req6(
 ) -> str:
     log_progress("Ejecutando REQ-6 (graph-engineer, writer-anti-ai y exclusión de skills personales)...")
     manifest_names = {p.get("name") for p in manifest.get("plugins", [])}
-    present_forbidden = (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ6
-    if present_forbidden:
-        raise CheckFailure(f"skills personales presentes en catálogo: {sorted(present_forbidden)}")
+    # El conjunto exacto excluye las skills personales sin publicar sus nombres.
+    extra = (manifest_names | set(available_by_name)) - set(ALL_PLUGIN_NAMES)
+    if extra:
+        raise CheckFailure(f"plugins fuera del catálogo esperado: {sorted(extra)}")
 
     inv = install_and_inspect(cfg.source_arg, mkt_name, "graph-engineer", neutral_cwd)
     if "invariant-check" in inv["skills"]:
@@ -658,7 +658,7 @@ def check_req6(
     assert_inventory("graph-engineer", inv, EXPECTED_INVENTORIES["graph-engineer"])
     inv = install_and_inspect(cfg.source_arg, mkt_name, "writer-anti-ai", neutral_cwd)
     assert_inventory("writer-anti-ai", inv, EXPECTED_INVENTORIES["writer-anti-ai"])
-    return "graph-engineer sin invariant-check y writer-anti-ai con su skill; skills personales ausentes"
+    return "graph-engineer sin invariant-check y writer-anti-ai con su skill; ningún plugin fuera de los ocho"
 
 
 def check_req7(

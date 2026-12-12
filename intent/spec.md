@@ -39,8 +39,7 @@ Estado: aceptado
 - GIVEN `project-supervisor` instalado desde el catálogo, WHEN se compara con la instalación desde
   su marketplace propio, THEN tiene las mismas skills, agentes y hooks (REQ-3).
 - GIVEN el marketplace agregado, WHEN se abre `/plugin`, THEN aparecen `graph-engineer` y
-  `writer-anti-ai`, y no las skills personales
-  (REQ-6).
+  `writer-anti-ai`, y ningún plugin fuera de los ocho del catálogo (REQ-6).
 - GIVEN el README, WHEN se busca `house-rules`, THEN aparece su comando `@` import y no una
   entrada de plugin (REQ-7).
 
