@@ -2,7 +2,7 @@
 Estado: aceptado
 
 ## Requisitos
-- REQ-1 MUST: con `/plugin marketplace add Ranteck/claude-marketplace`, el marketplace queda
+- REQ-1 MUST: con `/plugin marketplace add https://github.com/Ranteck/claude-marketplace.git`, el marketplace queda
   agregado y `/plugin` lista cada plugin del catálogo por separado, con nombre y descripción.
   Origen: Resultado esperado, "se agrega una vez y desde el que se instala cada cosa por separado".
 - REQ-2 MUST: el repo contiene el catálogo (`.claude-plugin/marketplace.json`), el README, la
@@ -32,7 +32,7 @@ Estado: aceptado
 
 ## Escenarios
 - GIVEN un usuario sin el marketplace, WHEN corre `/plugin marketplace add
-  Ranteck/claude-marketplace` y abre `/plugin`, THEN ve cada plugin por separado (REQ-1).
+  https://github.com/Ranteck/claude-marketplace.git` y abre `/plugin`, THEN ve cada plugin por separado (REQ-1).
 - GIVEN el marketplace agregado, WHEN instala solo `ai-native-sdlc` y abre una sesión en un
   proyecto con `intent/intent.md`, THEN el hook inyecta el intent y no hay skills de
   `supervisar` ni de `orquestar` (REQ-4).
@@ -62,3 +62,5 @@ Estado: aceptado
   día (msg_241bccd7a8df, msg_ac19fd1525c7).
 - 2026-12-12: REQ-10 sigue la directiva de Denis sobre acciones simples (msg_30bc23362f4e), con
   la enmienda del intent del mismo día.
+- 2026-12-12: REQ-1 y su escenario usan la URL https, la misma del README, porque `owner/repo`
+  prueba SSH y `/plugin` no vuelve a HTTPS (concilio del paso 2, msg_358e9a7c18ab).
