@@ -67,6 +67,11 @@ EXPECTED_INVENTORIES: dict[str, dict[str, set[str]]] = {
         "agents": set(),
         "hooks": set(),
     },
+    "writer-anti-ai": {
+        "skills": {"anti-ai-writing-tics"},
+        "agents": set(),
+        "hooks": set(),
+    },
 }
 
 OWN_MARKETPLACE_SOURCE = "https://github.com/Ranteck/project-supervisor.git"
@@ -334,7 +339,7 @@ def check_req1(
     cfg: Config,
     neutral_cwd: Path,
 ) -> tuple[str, Path, dict, dict[str, dict]]:
-    """Validate manifest, add marketplace, and verify 7 available entries with descriptions."""
+    """Validate manifest, add marketplace, and verify 8 available entries with descriptions."""
     log_progress("Ejecutando REQ-1 (validate, marketplace add y listado)...")
     with tempfile.TemporaryDirectory(prefix="cfg-req1-") as tmp_cfg:
         env = make_clean_env(Path(tmp_cfg))
@@ -385,9 +390,9 @@ def check_req1(
             )
 
         plugins = manifest.get("plugins")
-        if not isinstance(plugins, list) or len(plugins) != 7:
+        if not isinstance(plugins, list) or len(plugins) != 8:
             count = len(plugins) if isinstance(plugins, list) else type(plugins).__name__
-            raise CheckFailure(f"se esperaban 7 entradas en plugins, hay {count}")
+            raise CheckFailure(f"se esperaban 8 entradas en plugins, hay {count}")
         for idx, entry in enumerate(plugins):
             if not isinstance(entry, dict) or not entry.get("name") or not isinstance(entry.get("description"), str) or not entry["description"].strip():
                 raise CheckFailure(f"entrada #{idx} sin name o description no vacío")
@@ -405,9 +410,9 @@ def check_req1(
             for item in avail_data.get("available", [])
             if item.get("marketplaceName") == mkt_name
         ]
-        if len(offered) != 7:
+        if len(offered) != 8:
             raise CheckFailure(
-                f"`claude plugin list --available` listó {len(offered)} plugins para {mkt_name}, se esperaban 7"
+                f"`claude plugin list --available` listó {len(offered)} plugins para {mkt_name}, se esperaban 8"
             )
         for item in offered:
             desc = item.get("description")
@@ -415,7 +420,7 @@ def check_req1(
                 raise CheckFailure(f"plugin disponible {item.get('name')} sin description")
 
         available_by_name = {item["name"]: item for item in offered}
-        detail = f"validate --strict ok, marketplace '{mkt_name}' agregado con 7 entradas con description"
+        detail = f"validate --strict ok, marketplace '{mkt_name}' agregado con 8 entradas con description"
         return detail, validate_target, manifest, available_by_name
 
 
@@ -485,7 +490,7 @@ def check_req2(cfg: Config, manifest: dict, neutral_cwd: Path) -> str:
             ):
                 raise CheckFailure(f"{name}: source.path inválido para git-subdir: {subpath!r}")
 
-    return f"{len(commits)} commit(s) en main con rutas permitidas y 7 fuentes url/git-subdir HTTPS"
+    return f"{len(commits)} commit(s) en main con rutas permitidas y 8 fuentes url/git-subdir HTTPS"
 
 
 def assert_inventory(plugin: str, actual: dict[str, set[str]], expected: dict[str, set[str]]) -> None:
@@ -598,7 +603,7 @@ def check_req6(
     available_by_name: dict[str, dict],
     neutral_cwd: Path,
 ) -> str:
-    log_progress("Ejecutando REQ-6 (graph-engineer y exclusión de skills personales)...")
+    log_progress("Ejecutando REQ-6 (graph-engineer, writer-anti-ai y exclusión de skills personales)...")
     manifest_names = {p.get("name") for p in manifest.get("plugins", [])}
     present_forbidden = (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ6
     if present_forbidden:
@@ -608,7 +613,9 @@ def check_req6(
     if "invariant-check" in inv["skills"]:
         raise CheckFailure("graph-engineer expuso invariant-check")
     assert_inventory("graph-engineer", inv, EXPECTED_INVENTORIES["graph-engineer"])
-    return "graph-engineer con su skill sin invariant-check; skills personales ausentes"
+    inv = install_and_inspect(cfg.source_arg, mkt_name, "writer-anti-ai", neutral_cwd)
+    assert_inventory("writer-anti-ai", inv, EXPECTED_INVENTORIES["writer-anti-ai"])
+    return "graph-engineer sin invariant-check y writer-anti-ai con su skill; skills personales ausentes"
 
 
 def check_req7(
@@ -672,7 +679,7 @@ def check_req7(
     if not has_codex_prereq:
         raise CheckFailure("README sin aviso del prerrequisito Codex de graph-engineer")
 
-    return "README nombra los 7 plugins, import @ de house-rules (sin entrada) y los 4 avisos"
+    return "README nombra los 8 plugins, import @ de house-rules (sin entrada) y los 4 avisos"
 
 
 def check_req8(cfg: Config, neutral_cwd: Path) -> str:

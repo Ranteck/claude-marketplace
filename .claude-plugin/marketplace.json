@@ -56,6 +56,12 @@
       "description": "Uses Claude to design and arbitrate while Codex implements, reviews, and fixes code by default.",
       "source": { "source": "url", "url": "https://github.com/Ranteck/graph-engineer.git" },
       "skills": ["./skills/graph-engineer"]
+    },
+    {
+      "name": "writer-anti-ai",
+      "description": "Edits academic and essay prose to remove the tics of AI-generated text, without promising to evade AI detectors.",
+      "source": { "source": "url", "url": "https://github.com/Ranteck/writer-anti-ai.git" },
+      "skills": ["./anti-ai-writing-tics"]
     }
   ]
 }

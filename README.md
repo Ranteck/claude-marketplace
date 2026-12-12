@@ -19,6 +19,7 @@ In Claude Code, add the marketplace once:
 | `ai-native-sdlc` | Guides approvals for intent, spec, and plan, and loads project intent on session start. | [Ranteck/project-supervisor](https://github.com/Ranteck/project-supervisor/tree/main/ai-native-sdlc) | `/plugin install ai-native-sdlc@ranteck` |
 | `jam-noctura` | Runs approved work unattended, schedules wake-ups after quota resets, and checks for active sessions before shutdown. | [Ranteck/project-supervisor](https://github.com/Ranteck/project-supervisor/tree/main/jam-noctura) | `/plugin install jam-noctura@ranteck` |
 | `graph-engineer` | Uses Claude to design and arbitrate while Codex implements, reviews, and fixes code by default. | [Ranteck/graph-engineer](https://github.com/Ranteck/graph-engineer) | `/plugin install graph-engineer@ranteck` |
+| `writer-anti-ai` | Edits academic and essay prose to remove the tics of AI-generated text, without promising to evade AI detectors. | [Ranteck/writer-anti-ai](https://github.com/Ranteck/writer-anti-ai) | `/plugin install writer-anti-ai@ranteck` |
 
 ## Plugin notes
 
