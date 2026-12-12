@@ -1,0 +1,61 @@
+{
+  "name": "ranteck",
+  "owner": {
+    "name": "Ranteck",
+    "url": "https://github.com/Ranteck"
+  },
+  "description": "Claude Code plugins for project supervision, development workflows, and coding agent orchestration.",
+  "plugins": [
+    {
+      "name": "project-supervisor",
+      "description": "Bundles Orca project supervision, orchestration agents, session handoffs, intent workflows, and unattended work tools.",
+      "source": { "source": "url", "url": "https://github.com/Ranteck/project-supervisor.git" }
+    },
+    {
+      "name": "handoff-clear",
+      "description": "Prepares short handoff prompts to resume work in a fresh Claude Code session.",
+      "source": { "source": "git-subdir", "url": "https://github.com/Ranteck/project-supervisor.git", "path": "handoff-clear" }
+    },
+    {
+      "name": "orquestar",
+      "description": "Plans and reviews work in the main Claude Code session and delegates tasks to Haiku and Sonnet subagents.",
+      "source": { "source": "git-subdir", "url": "https://github.com/Ranteck/project-supervisor.git", "path": "orquestar" }
+    },
+    {
+      "name": "supervisar",
+      "description": "Coordinates parallel project orchestrators from a single Orca supervisor session.",
+      "source": { "source": "git-subdir", "url": "https://github.com/Ranteck/project-supervisor.git", "path": "supervisar" }
+    },
+    {
+      "name": "ai-native-sdlc",
+      "description": "Guides the intent, spec, and plan approval workflow and loads project intent with a SessionStart hook.",
+      "source": { "source": "git-subdir", "url": "https://github.com/Ranteck/project-supervisor.git", "path": "ai-native-sdlc" },
+      "skills": ["./skills/ai-native-sdlc"],
+      "hooks": {
+        "SessionStart": [
+          {
+            "matcher": "startup|resume|clear|compact",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/ai-native-sdlc/scripts/load-intent.sh\""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "jam-noctura",
+      "description": "Runs approved work unattended, schedules wake-ups after quota resets, and checks for active sessions before shutdown.",
+      "source": { "source": "git-subdir", "url": "https://github.com/Ranteck/project-supervisor.git", "path": "jam-noctura" },
+      "skills": ["./skills/turno-noche", "./skills/despertador-limite", "./skills/apagado-seguro"]
+    },
+    {
+      "name": "graph-engineer",
+      "description": "Uses Claude to design and arbitrate while Codex implements, reviews, and fixes code by default.",
+      "source": { "source": "url", "url": "https://github.com/Ranteck/graph-engineer.git" },
+      "skills": ["./skills/graph-engineer"]
+    }
+  ]
+}
