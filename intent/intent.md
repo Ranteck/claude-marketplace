@@ -30,7 +30,8 @@ instalar, los repos que lista.
 - No se mueve código entre repos ni se pierden historial, estrellas o espejos; ningún repo se
   borra ni archiva.
 - Se implementa recién cuando cierre `house-rules-fuera`.
-- Crear el repo, pushear, mergear y borrar piden el OK de Denis, uno por uno.
+- Crear, renombrar o archivar repos en GitHub y borrar datos de Denis piden su OK, uno por uno;
+  commit, push a repos existentes, merge y archivar un intent terminado van sin pregunta, con aviso.
 - Antes de publicar una skill de trabajo se revisa que no
   exponga datos internos; Denis decide cuáles entran.
 - No toca `house-rules/`, `ai-native-sdlc/`, `supervisar/` ni `supervisar-orca/` de
@@ -65,3 +66,7 @@ Ninguna.
   `writer-anti-ai` además de `graph-engineer`; quedan el bundle y las piezas sueltas, con aviso
   de duplicado en el README; no entra ninguna skill de trabajo ni personal
   (msg_ac19fd1525c7). Lo demás de Ranteck no es instalable en Claude Code.
+- 2026-12-12: commit, push a repos existentes, merge y archivo de un intent terminado van sin
+  pregunta, con aviso al supervisor; crear, renombrar o archivar repos y borrar datos de Denis
+  siguen pidiendo OK. Directiva de Denis (msg_30bc23362f4e); antes decía "Crear el repo,
+  pushear, mergear y borrar piden el OK de Denis, uno por uno".

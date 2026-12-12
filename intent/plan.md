@@ -42,7 +42,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 | `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; las skills personales ausentes | REQ-6 |
 | El README tiene los ocho plugins, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
 | La línea de base del monorepo es ancestro de su `main` y ningún commit posterior es de este catálogo (otros intents lo avanzan) | REQ-8 |
-| `avance.md` registra un OK de Denis por creación, push, merge y cada borrado | REQ-10 |
+| `avance.md` registra el OK de Denis para crear el repo y cada borrado, y el aviso de cada push | REQ-10 |
 
 ## Orden de trabajo
 1. **Catálogo, README y test** (REQ-1 a 8). Worker Codex medio; commit por parte; corre

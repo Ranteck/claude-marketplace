@@ -26,8 +26,9 @@ Estado: aceptado
   `supervisar/` ni `supervisar-orca/` mientras sus intents sigan abiertos; lo que falte para
   instalarlo se declara en la entrada del catálogo. Origen: Restricciones, "No toca […]".
 - REQ-9: retirado el 2026-12-12 (ver Cambios).
-- REQ-10 MUST: crear el repo, pushear, mergear y borrar esperan el OK de Denis, uno por uno, y
-  se implementa tras el `cierre:` de `house-rules-fuera`. Origen: Restricciones.
+- REQ-10 MUST: crear el repo en GitHub y borrar datos de Denis esperan su OK, uno por uno; commit,
+  push a repos existentes y merge van sin pregunta, con aviso. Se implementa tras el `cierre:` de
+  `house-rules-fuera`. Origen: Restricciones.
 
 ## Escenarios
 - GIVEN un usuario sin el marketplace, WHEN corre `/plugin marketplace add
@@ -60,3 +61,5 @@ Estado: aceptado
   licencia"), con la enmienda del intent del mismo día (msg_d3d33bf3b9fc, 3a).
 - 2026-12-12: REQ-6 suma `writer-anti-ai` y excluye las skills personales, por la enmienda del intent del mismo
   día (msg_241bccd7a8df, msg_ac19fd1525c7).
+- 2026-12-12: REQ-10 sigue la directiva de Denis sobre acciones simples (msg_30bc23362f4e), con
+  la enmienda del intent del mismo día.
