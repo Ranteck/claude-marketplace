@@ -1,0 +1,742 @@
+#!/usr/bin/env python3
+"""End-to-end verification suite for the claude-marketplace catalog (REQ-1..REQ-8)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+ALLOWED_ROOT_FILES = {
+    ".claude-plugin/marketplace.json",
+    "README.md",
+    "LICENSE",
+}
+ALLOWED_PREFIXES = ("intent/", "tests/")
+
+EXPECTED_INVENTORIES: dict[str, dict[str, set[str]]] = {
+    "project-supervisor": {
+        "skills": {
+            "ai-native-sdlc",
+            "apagado-seguro",
+            "despertador-limite",
+            "handoff-clear",
+            "orquestar",
+            "supervisar",
+            "turno-noche",
+        },
+        "agents": {"ejecutor", "explorador", "mecanico", "navegador", "verificador"},
+        "hooks": {"SessionStart"},
+    },
+    "handoff-clear": {
+        "skills": {"handoff-clear"},
+        "agents": set(),
+        "hooks": set(),
+    },
+    "orquestar": {
+        "skills": {"orquestar"},
+        "agents": {"ejecutor", "explorador", "mecanico", "navegador", "verificador"},
+        "hooks": set(),
+    },
+    "supervisar": {
+        "skills": {"supervisar"},
+        "agents": set(),
+        "hooks": set(),
+    },
+    "ai-native-sdlc": {
+        "skills": {"ai-native-sdlc"},
+        "agents": set(),
+        "hooks": {"SessionStart"},
+    },
+    "jam-noctura": {
+        "skills": {"turno-noche", "despertador-limite", "apagado-seguro"},
+        "agents": set(),
+        "hooks": set(),
+    },
+    "graph-engineer": {
+        "skills": {"graph-engineer"},
+        "agents": set(),
+        "hooks": set(),
+    },
+}
+
+OWN_MARKETPLACE_SOURCE = "https://github.com/Ranteck/project-supervisor.git"
+OWN_MARKETPLACE_NAME = "project-supervisor"
+FORBIDDEN_PLUGINS_REQ5 = {"supervisar-orca"}
+FORBIDDEN_PLUGINS_REQ6: set[str] = set()
+FORBIDDEN_PLUGINS_REQ7 = {"house-rules"}
+ALL_PLUGIN_NAMES = list(EXPECTED_INVENTORIES.keys())
+
+
+class CheckFailure(Exception):
+    """Raised when a check or command invocation fails."""
+
+
+@dataclass(frozen=True)
+class Config:
+    source_arg: str
+    is_github: bool
+    local_root: Path | None
+    monorepo: Path | None
+    base_sha: str | None
+
+
+def log_progress(msg: str) -> None:
+    print(f"[probar-catalogo] {msg}", file=sys.stderr, flush=True)
+
+
+def run_cmd(
+    cmd: list[str] | str,
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    shell: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        shell=shell,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+def make_clean_env(config_dir: Path | None = None) -> dict[str, str]:
+    """Build an isolated environment without caller Claude overrides."""
+    env = dict(os.environ)
+    for key in (
+        "CLAUDE_CONFIG_DIR",
+        "CLAUDE_PROJECT_DIR",
+        "CLAUDE_PLUGIN_ROOT",
+        "CLAUDE_CODE_PLUGIN_PREFER_HTTPS",
+        "PWD",
+    ):
+        env.pop(key, None)
+    if config_dir is not None:
+        env["CLAUDE_CONFIG_DIR"] = str(config_dir)
+    return env
+
+
+def parse_and_validate_args(argv: list[str]) -> Config:
+    default_root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description="Verifica el catálogo claude-marketplace contra REQ-1..REQ-8."
+    )
+    parser.add_argument(
+        "source",
+        nargs="?",
+        default=str(default_root),
+        help="Ruta local del marketplace (por defecto raíz del repo) u owner/repo de GitHub.",
+    )
+    parser.add_argument(
+        "--monorepo",
+        help="Ruta al monorepo project-supervisor para validar REQ-8.",
+    )
+    parser.add_argument(
+        "--base",
+        help="SHA esperado de HEAD en --monorepo para validar REQ-8.",
+    )
+    args = parser.parse_args(argv)
+
+    for tool in ("claude", "git"):
+        if shutil.which(tool) is None:
+            parser.error(f"no se encontró el binario requerido en PATH: {tool}")
+
+    if bool(args.monorepo) != bool(args.base):
+        parser.error("--monorepo y --base deben pasarse juntos")
+
+    monorepo_path: Path | None = None
+    base_sha: str | None = None
+    if args.monorepo is not None:
+        monorepo_path = Path(args.monorepo).expanduser().resolve()
+        if not monorepo_path.is_dir():
+            parser.error(f"--monorepo no es un directorio existente: {monorepo_path}")
+        git_check = run_cmd(
+            ["git", "-C", str(monorepo_path), "rev-parse", "--is-inside-work-tree"],
+            cwd=monorepo_path,
+            env=make_clean_env(),
+        )
+        if git_check.returncode != 0 or git_check.stdout.strip() != "true":
+            parser.error(f"--monorepo no es un repositorio git válido: {monorepo_path}")
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.base):
+            parser.error(f"--base debe ser un SHA hexadecimal de 7 a 40 caracteres: {args.base}")
+        base_sha = args.base.lower()
+
+    raw_src = args.source
+    looks_github = (
+        not raw_src.startswith((".", "/"))
+        and not Path(raw_src).exists()
+        and bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", raw_src))
+    )
+    if looks_github:
+        owner, repo = raw_src.split("/", 1)
+        if owner in (".", "..") or repo in (".", ".."):
+            parser.error(f"fuente owner/repo inválida: {raw_src}")
+        return Config(
+            source_arg=raw_src,
+            is_github=True,
+            local_root=None,
+            monorepo=monorepo_path,
+            base_sha=base_sha,
+        )
+
+    local_root = Path(raw_src).expanduser().resolve()
+    manifest = local_root / ".claude-plugin" / "marketplace.json"
+    if not local_root.is_dir() or not manifest.is_file():
+        parser.error(
+            f"fuente inválida: '{raw_src}' no es owner/repo ni directorio con .claude-plugin/marketplace.json"
+        )
+    return Config(
+        source_arg=str(local_root),
+        is_github=False,
+        local_root=local_root,
+        monorepo=monorepo_path,
+        base_sha=base_sha,
+    )
+
+
+def parse_plugin_details(stdout: str) -> dict[str, set[str]]:
+    """Parse `Component inventory` from `claude plugin details` output."""
+    lines = stdout.splitlines()
+    in_inventory = False
+    inventory: dict[str, set[str]] = {
+        "skills": set(),
+        "agents": set(),
+        "hooks": set(),
+        "mcp": set(),
+        "lsp": set(),
+    }
+    key_map = {
+        "Skills": "skills",
+        "Agents": "agents",
+        "Hooks": "hooks",
+        "MCP servers": "mcp",
+        "LSP servers": "lsp",
+    }
+    matched_any = False
+    for line in lines:
+        if not in_inventory:
+            if line.strip() == "Component inventory":
+                in_inventory = True
+            continue
+        if not line.strip() or line.startswith("Projected token cost"):
+            break
+        m = re.match(
+            r"^\s*(Skills|Agents|Hooks|MCP servers|LSP servers)\s+\((\d+)\)(?:\s+(.*))?$",
+            line,
+        )
+        if not m:
+            raise CheckFailure(f"línea inesperada en Component inventory: {line!r}")
+        matched_any = True
+        label, count_str, raw_items = m.groups()
+        expected_count = int(count_str)
+        cleaned = re.sub(r"\([^)]*\)", "", raw_items or "")
+        items = {part.strip() for part in cleaned.split(",") if part.strip()}
+        if len(items) != expected_count:
+            raise CheckFailure(
+                f"{label} declara ({expected_count}) pero se parsearon {len(items)}: {items}"
+            )
+        inventory[key_map[label]] = items
+
+    if not matched_any:
+        raise CheckFailure("no se encontró sección 'Component inventory' en `claude plugin details`")
+    return inventory
+
+
+def load_marketplace_json(marketplace_dir: Path) -> dict:
+    manifest_path = marketplace_dir / ".claude-plugin" / "marketplace.json"
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CheckFailure(f"no se pudo leer {manifest_path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise CheckFailure("marketplace.json debe ser un objeto JSON")
+    return data
+
+
+def install_and_inspect(
+    marketplace_source: str,
+    marketplace_name: str,
+    plugin_name: str,
+    neutral_cwd: Path,
+    on_installed: Callable[[dict[str, set[str]], str], None] | None = None,
+) -> dict[str, set[str]]:
+    """Install one plugin in a disposable CLAUDE_CONFIG_DIR and inspect via `claude plugin details`."""
+    plugin_id = f"{plugin_name}@{marketplace_name}"
+    log_progress(f"Instalando {plugin_id} en perfil temporal...")
+    with tempfile.TemporaryDirectory(prefix=f"cfg-{plugin_name}-") as cfg_dir:
+        env = make_clean_env(Path(cfg_dir))
+
+        add_res = run_cmd(
+            ["claude", "plugin", "marketplace", "add", marketplace_source],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if add_res.returncode != 0:
+            raise CheckFailure(
+                f"marketplace add falló ({add_res.returncode}): {add_res.stderr.strip() or add_res.stdout.strip()}"
+            )
+
+        inst_res = run_cmd(
+            ["claude", "plugin", "install", plugin_id],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if inst_res.returncode != 0:
+            raise CheckFailure(
+                f"install {plugin_id} falló ({inst_res.returncode}): {inst_res.stderr.strip() or inst_res.stdout.strip()}"
+            )
+
+        list_res = run_cmd(["claude", "plugin", "list", "--json"], cwd=neutral_cwd, env=env)
+        if list_res.returncode != 0:
+            raise CheckFailure(
+                f"plugin list --json falló ({list_res.returncode}): {list_res.stderr.strip()}"
+            )
+        try:
+            installed_list = json.loads(list_res.stdout)
+        except json.JSONDecodeError as exc:
+            raise CheckFailure(f"salida inválida de plugin list --json: {exc}") from exc
+
+        record = next((item for item in installed_list if item.get("id") == plugin_id), None)
+        if record is None:
+            raise CheckFailure(f"{plugin_id} no aparece en `claude plugin list --json`")
+        if not record.get("enabled"):
+            raise CheckFailure(f"{plugin_id} quedó deshabilitado")
+        if record.get("errors"):
+            raise CheckFailure(f"{plugin_id} reportó errores de carga: {record['errors']}")
+        install_path = record.get("installPath")
+        if not isinstance(install_path, str) or not Path(install_path).is_dir():
+            raise CheckFailure(f"installPath inválido para {plugin_id}: {install_path!r}")
+
+        det_res = run_cmd(["claude", "plugin", "details", plugin_id], cwd=neutral_cwd, env=env)
+        if det_res.returncode != 0:
+            raise CheckFailure(
+                f"plugin details {plugin_id} falló ({det_res.returncode}): {det_res.stderr.strip() or det_res.stdout.strip()}"
+            )
+        inventory = parse_plugin_details(det_res.stdout)
+        if on_installed is not None:
+            on_installed(inventory, install_path)
+        return inventory
+
+
+def check_req1(
+    cfg: Config,
+    neutral_cwd: Path,
+) -> tuple[str, Path, dict, dict[str, dict]]:
+    """Validate manifest, add marketplace, and verify 7 available entries with descriptions."""
+    log_progress("Ejecutando REQ-1 (validate, marketplace add y listado)...")
+    with tempfile.TemporaryDirectory(prefix="cfg-req1-") as tmp_cfg:
+        env = make_clean_env(Path(tmp_cfg))
+        add_res = run_cmd(
+            ["claude", "plugin", "marketplace", "add", cfg.source_arg],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if add_res.returncode != 0:
+            raise CheckFailure(
+                f"marketplace add falló: {add_res.stderr.strip() or add_res.stdout.strip()}"
+            )
+
+        mkt_list_res = run_cmd(
+            ["claude", "plugin", "marketplace", "list", "--json"],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if mkt_list_res.returncode != 0:
+            raise CheckFailure(f"marketplace list --json falló: {mkt_list_res.stderr.strip()}")
+        mkt_items = json.loads(mkt_list_res.stdout)
+        if not mkt_items:
+            raise CheckFailure("marketplace list --json devolvió vacío tras add")
+        mkt_location = Path(mkt_items[0]["installLocation"])
+        listed_mkt_name = mkt_items[0]["name"]
+
+        validate_target = cfg.local_root if cfg.local_root is not None else mkt_location
+        val_res = run_cmd(
+            ["claude", "plugin", "validate", "--strict", "--json", str(validate_target)],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if val_res.returncode != 0:
+            raise CheckFailure(
+                f"claude plugin validate --strict falló ({val_res.returncode}): {val_res.stdout.strip() or val_res.stderr.strip()}"
+            )
+        val_json = json.loads(val_res.stdout)
+        if not val_json.get("success"):
+            raise CheckFailure("claude plugin validate --strict reportó success=false")
+
+        manifest = load_marketplace_json(validate_target)
+        mkt_name = manifest.get("name")
+        if not isinstance(mkt_name, str) or not mkt_name:
+            raise CheckFailure("marketplace.json sin campo `name` válido")
+        if listed_mkt_name != mkt_name:
+            raise CheckFailure(
+                f"nombre en marketplace list ({listed_mkt_name}) != manifest ({mkt_name})"
+            )
+
+        plugins = manifest.get("plugins")
+        if not isinstance(plugins, list) or len(plugins) != 7:
+            count = len(plugins) if isinstance(plugins, list) else type(plugins).__name__
+            raise CheckFailure(f"se esperaban 7 entradas en plugins, hay {count}")
+        for idx, entry in enumerate(plugins):
+            if not isinstance(entry, dict) or not entry.get("name") or not isinstance(entry.get("description"), str) or not entry["description"].strip():
+                raise CheckFailure(f"entrada #{idx} sin name o description no vacío")
+
+        avail_res = run_cmd(
+            ["claude", "plugin", "list", "--json", "--available"],
+            cwd=neutral_cwd,
+            env=env,
+        )
+        if avail_res.returncode != 0:
+            raise CheckFailure(f"plugin list --json --available falló: {avail_res.stderr.strip()}")
+        avail_data = json.loads(avail_res.stdout)
+        offered = [
+            item
+            for item in avail_data.get("available", [])
+            if item.get("marketplaceName") == mkt_name
+        ]
+        if len(offered) != 7:
+            raise CheckFailure(
+                f"`claude plugin list --available` listó {len(offered)} plugins para {mkt_name}, se esperaban 7"
+            )
+        for item in offered:
+            desc = item.get("description")
+            if not isinstance(desc, str) or not desc.strip():
+                raise CheckFailure(f"plugin disponible {item.get('name')} sin description")
+
+        available_by_name = {item["name"]: item for item in offered}
+        detail = f"validate --strict ok, marketplace '{mkt_name}' agregado con 7 entradas con description"
+        return detail, validate_target, manifest, available_by_name
+
+
+def is_allowed_repo_path(path: str) -> bool:
+    return path in ALLOWED_ROOT_FILES or path.startswith(ALLOWED_PREFIXES)
+
+
+def check_req2(cfg: Config, manifest: dict, neutral_cwd: Path) -> str:
+    """Verify commit trees on `main` and external HTTPS sources in marketplace.json."""
+    log_progress("Ejecutando REQ-2 (árboles de main y fuentes HTTPS)...")
+    with tempfile.TemporaryDirectory(prefix="repo-req2-") as tmp_dir:
+        if cfg.is_github:
+            repo_dir = Path(tmp_dir) / "bare.git"
+            url = f"https://github.com/{cfg.source_arg}.git"
+            clone_res = run_cmd(
+                ["git", "clone", "--bare", "--branch", "main", "--single-branch", url, str(repo_dir)],
+                cwd=neutral_cwd,
+                env=make_clean_env(),
+            )
+            if clone_res.returncode != 0:
+                raise CheckFailure(f"no se pudo clonar {url} para revisar main: {clone_res.stderr.strip()}")
+        else:
+            assert cfg.local_root is not None
+            repo_dir = cfg.local_root
+
+        revs_res = run_cmd(
+            ["git", "-C", str(repo_dir), "rev-list", "main"],
+            cwd=neutral_cwd,
+            env=make_clean_env(),
+        )
+        if revs_res.returncode != 0:
+            raise CheckFailure(f"no se pudo listar commits de main: {revs_res.stderr.strip()}")
+        commits = [c.strip() for c in revs_res.stdout.splitlines() if c.strip()]
+        if not commits:
+            raise CheckFailure("la rama main no tiene commits")
+
+        for sha in commits:
+            tree_res = run_cmd(
+                ["git", "-C", str(repo_dir), "ls-tree", "-r", "--name-only", sha],
+                cwd=neutral_cwd,
+                env=make_clean_env(),
+            )
+            if tree_res.returncode != 0:
+                raise CheckFailure(f"git ls-tree falló en {sha}: {tree_res.stderr.strip()}")
+            bad_paths = [p for p in tree_res.stdout.splitlines() if p and not is_allowed_repo_path(p)]
+            if bad_paths:
+                raise CheckFailure(f"commit {sha[:8]} contiene rutas no permitidas: {bad_paths}")
+
+    for entry in manifest.get("plugins", []):
+        name = entry.get("name", "<sin-nombre>")
+        src = entry.get("source")
+        if not isinstance(src, dict):
+            raise CheckFailure(f"{name}: source debe ser objeto, no {type(src).__name__}")
+        src_type = src.get("source")
+        if src_type not in ("url", "git-subdir"):
+            raise CheckFailure(f"{name}: source.source inválido ({src_type!r}), debe ser 'url' o 'git-subdir'")
+        url = src.get("url")
+        if not isinstance(url, str) or not url.startswith("https://github.com/") or any(c.isspace() for c in url):
+            raise CheckFailure(f"{name}: source.url debe empezar con https://github.com/: {url!r}")
+        if src_type == "git-subdir":
+            subpath = src.get("path")
+            if (
+                not isinstance(subpath, str)
+                or not subpath
+                or subpath.startswith("/")
+                or ".." in Path(subpath).parts
+            ):
+                raise CheckFailure(f"{name}: source.path inválido para git-subdir: {subpath!r}")
+
+    return f"{len(commits)} commit(s) en main con rutas permitidas y 7 fuentes url/git-subdir HTTPS"
+
+
+def assert_inventory(plugin: str, actual: dict[str, set[str]], expected: dict[str, set[str]]) -> None:
+    for kind in ("skills", "agents", "hooks"):
+        if actual[kind] != expected[kind]:
+            raise CheckFailure(
+                f"{plugin}: {kind} esperados={sorted(expected[kind])}, efectivos={sorted(actual[kind])}"
+            )
+    if actual["mcp"] or actual["lsp"]:
+        raise CheckFailure(
+            f"{plugin}: MCP/LSP inesperados: mcp={sorted(actual['mcp'])}, lsp={sorted(actual['lsp'])}"
+        )
+
+
+def check_req3(cfg: Config, mkt_name: str, neutral_cwd: Path) -> str:
+    log_progress("Ejecutando REQ-3 (project-supervisor vs marketplace propio)...")
+    cat_inv = install_and_inspect(cfg.source_arg, mkt_name, "project-supervisor", neutral_cwd)
+    assert_inventory("project-supervisor(catálogo)", cat_inv, EXPECTED_INVENTORIES["project-supervisor"])
+    own_inv = install_and_inspect(
+        OWN_MARKETPLACE_SOURCE,
+        OWN_MARKETPLACE_NAME,
+        "project-supervisor",
+        neutral_cwd,
+    )
+    if cat_inv != own_inv:
+        raise CheckFailure(
+            f"inventario de project-supervisor difiere del marketplace propio: catalogo={cat_inv} vs propio={own_inv}"
+        )
+    return "inventario idéntico al marketplace propio (7 skills, 5 agentes, hook SessionStart)"
+
+
+def extract_session_start_command(manifest: dict) -> str:
+    entry = next((p for p in manifest.get("plugins", []) if p.get("name") == "ai-native-sdlc"), None)
+    if entry is None:
+        raise CheckFailure("falta entrada ai-native-sdlc en marketplace.json")
+    hooks = entry.get("hooks")
+    if not isinstance(hooks, dict) or not isinstance(hooks.get("SessionStart"), list):
+        raise CheckFailure("ai-native-sdlc debe declarar hooks.SessionStart inline")
+    for matcher_block in hooks["SessionStart"]:
+        for hook in matcher_block.get("hooks", []):
+            if hook.get("type") == "command" and isinstance(hook.get("command"), str):
+                return hook["command"]
+    raise CheckFailure("no se encontró hook de tipo command en ai-native-sdlc")
+
+
+def check_req4(cfg: Config, mkt_name: str, manifest: dict, neutral_cwd: Path) -> str:
+    log_progress("Ejecutando REQ-4 (ai-native-sdlc suelto y ejecución de hook)...")
+    hook_cmd = extract_session_start_command(manifest)
+    marker = f"MARCADOR_INTENT_{uuid.uuid4().hex}"
+    other_monorepo_skills = EXPECTED_INVENTORIES["project-supervisor"]["skills"] - {"ai-native-sdlc"}
+
+    def verify_hook(inv: dict[str, set[str]], install_path: str) -> None:
+        assert_inventory("ai-native-sdlc", inv, EXPECTED_INVENTORIES["ai-native-sdlc"])
+        leaked = inv["skills"] & other_monorepo_skills
+        if leaked:
+            raise CheckFailure(f"ai-native-sdlc incluyó otras skills del monorepo: {sorted(leaked)}")
+        with tempfile.TemporaryDirectory(prefix="proj-req4-") as proj_dir:
+            proj = Path(proj_dir)
+            intent_file = proj / "intent" / "intent.md"
+            intent_file.parent.mkdir(parents=True)
+            intent_file.write_text(f"# Test intent\n{marker}\n", encoding="utf-8")
+
+            hook_env = make_clean_env()
+            hook_env["CLAUDE_PLUGIN_ROOT"] = install_path
+            hook_env["CLAUDE_PROJECT_DIR"] = str(proj)
+            res = run_cmd(hook_cmd, cwd=proj, env=hook_env, shell=True)
+            if res.returncode != 0:
+                raise CheckFailure(
+                    f"hook SessionStart falló ({res.returncode}): {res.stderr.strip()}"
+                )
+            count = res.stdout.count(marker)
+            if count != 1:
+                raise CheckFailure(
+                    f"el marcador apareció {count} veces en salida del hook (esperado: 1)"
+                )
+
+    install_and_inspect(
+        cfg.source_arg,
+        mkt_name,
+        "ai-native-sdlc",
+        neutral_cwd,
+        on_installed=verify_hook,
+    )
+    return "skill ai-native-sdlc aislada y hook SessionStart emitió el marcador exactamente 1 vez"
+
+
+def check_req5(
+    cfg: Config,
+    mkt_name: str,
+    manifest: dict,
+    available_by_name: dict[str, dict],
+    neutral_cwd: Path,
+) -> str:
+    log_progress("Ejecutando REQ-5 (handoff-clear, orquestar, supervisar, jam-noctura)...")
+    manifest_names = {p.get("name") for p in manifest.get("plugins", [])}
+    present_forbidden = (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ5
+    if present_forbidden:
+        raise CheckFailure(f"plugins excluidos presentes en catálogo: {sorted(present_forbidden)}")
+
+    for plugin in ("handoff-clear", "orquestar", "supervisar", "jam-noctura"):
+        inv = install_and_inspect(cfg.source_arg, mkt_name, plugin, neutral_cwd)
+        assert_inventory(plugin, inv, EXPECTED_INVENTORIES[plugin])
+    return "handoff-clear, orquestar, supervisar y jam-noctura con inventario exacto; supervisar-orca ausente"
+
+
+def check_req6(
+    cfg: Config,
+    mkt_name: str,
+    manifest: dict,
+    available_by_name: dict[str, dict],
+    neutral_cwd: Path,
+) -> str:
+    log_progress("Ejecutando REQ-6 (graph-engineer y exclusión de skills personales)...")
+    manifest_names = {p.get("name") for p in manifest.get("plugins", [])}
+    present_forbidden = (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ6
+    if present_forbidden:
+        raise CheckFailure(f"skills personales presentes en catálogo: {sorted(present_forbidden)}")
+
+    inv = install_and_inspect(cfg.source_arg, mkt_name, "graph-engineer", neutral_cwd)
+    if "invariant-check" in inv["skills"]:
+        raise CheckFailure("graph-engineer expuso invariant-check")
+    assert_inventory("graph-engineer", inv, EXPECTED_INVENTORIES["graph-engineer"])
+    return "graph-engineer con su skill sin invariant-check; skills personales ausentes"
+
+
+def check_req7(
+    marketplace_dir: Path,
+    manifest: dict,
+    available_by_name: dict[str, dict],
+) -> str:
+    log_progress("Ejecutando REQ-7 (README y ausencia de house-rules)...")
+    manifest_names = {p.get("name") for p in manifest.get("plugins", [])}
+    if (manifest_names | set(available_by_name)) & FORBIDDEN_PLUGINS_REQ7:
+        raise CheckFailure("house-rules no debe existir como entrada de plugin")
+
+    readme_path = marketplace_dir / "README.md"
+    if not readme_path.is_file():
+        raise CheckFailure(f"falta {readme_path}")
+    text = readme_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+
+    missing_plugins = [name for name in ALL_PLUGIN_NAMES if name not in text]
+    if missing_plugins:
+        raise CheckFailure(f"README no nombra plugins: {missing_plugins}")
+
+    has_house_rules_import = (
+        "house-rules" in text
+        and "install.sh" in text
+        and "@" in text
+    )
+    if not has_house_rules_import:
+        raise CheckFailure("README no incluye comando de install.sh e import @ de house-rules")
+
+    # Check each warning on individual lines/paragraphs so the plugin table cannot falsely satisfy them.
+    has_dup_warning = any(
+        "project-supervisor" in line
+        and any(tok in line.lower() for tok in ("duplic", "twice", "dos veces", "combin"))
+        for line in lines
+    )
+    if not has_dup_warning:
+        raise CheckFailure("README sin aviso de duplicados al combinar project-supervisor")
+
+    has_sup_deps = any(
+        "supervisar" in line and "ai-native-sdlc" in line and "handoff-clear" in line
+        for line in lines
+    )
+    if not has_sup_deps:
+        raise CheckFailure("README sin aviso de dependencias de supervisar (ai-native-sdlc, handoff-clear)")
+
+    has_version_pin = any(
+        "0.1.0" in line
+        and ("version" in line.lower() or "versión" in line.lower())
+        and ("supervisar" in line or "handoff-clear" in line)
+        for line in lines
+    )
+    if not has_version_pin:
+        raise CheckFailure("README sin aviso de version 0.1.0 fija en supervisar/handoff-clear")
+
+    has_codex_prereq = any(
+        ("graph-engineer" in line.lower() or "graph engineer" in line.lower())
+        and "codex" in line.lower()
+        for line in lines
+    )
+    if not has_codex_prereq:
+        raise CheckFailure("README sin aviso del prerrequisito Codex de graph-engineer")
+
+    return "README nombra los 7 plugins, import @ de house-rules (sin entrada) y los 4 avisos"
+
+
+def check_req8(cfg: Config, neutral_cwd: Path) -> str:
+    if cfg.monorepo is None or cfg.base_sha is None:
+        return "omitido (--monorepo y --base no provistos)"
+    log_progress(f"Ejecutando REQ-8 (monorepo {cfg.monorepo} vs {cfg.base_sha})...")
+    env = make_clean_env()
+    head_res = run_cmd(["git", "-C", str(cfg.monorepo), "rev-parse", "HEAD"], cwd=neutral_cwd, env=env)
+    if head_res.returncode != 0:
+        raise CheckFailure(f"git rev-parse HEAD falló: {head_res.stderr.strip()}")
+    head_sha = head_res.stdout.strip().lower()
+    matches_sha = (
+        head_sha == cfg.base_sha if len(cfg.base_sha) == 40 else head_sha.startswith(cfg.base_sha)
+    )
+    if not matches_sha:
+        raise CheckFailure(f"HEAD de monorepo es {head_sha}, esperado {cfg.base_sha}")
+
+    status_res = run_cmd(["git", "-C", str(cfg.monorepo), "status", "--porcelain"], cwd=neutral_cwd, env=env)
+    if status_res.returncode != 0:
+        raise CheckFailure(f"git status --porcelain falló: {status_res.stderr.strip()}")
+    if status_res.stdout.strip():
+        raise CheckFailure(f"monorepo tiene cambios sin commitear:\n{status_res.stdout.rstrip()}")
+
+    return f"HEAD={head_sha[:12]} y working tree limpio"
+
+
+def main(argv: list[str]) -> int:
+    cfg = parse_and_validate_args(argv)
+    failures = 0
+
+    def report(req: str, ok: bool, detail: str) -> None:
+        nonlocal failures
+        status = "ok" if ok else "FALLA"
+        if not ok:
+            failures += 1
+        print(f"{status} {req} {detail}", flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="neutral-cwd-") as cwd_tmp:
+        neutral_cwd = Path(cwd_tmp)
+        try:
+            detail1, mkt_dir, manifest, available_by_name = check_req1(cfg, neutral_cwd)
+            report("REQ-1", True, detail1)
+        except CheckFailure as exc:
+            report("REQ-1", False, str(exc))
+            return 1
+
+        mkt_name = manifest["name"]
+        checks: list[tuple[str, Callable[[], str]]] = [
+            ("REQ-2", lambda: check_req2(cfg, manifest, neutral_cwd)),
+            ("REQ-3", lambda: check_req3(cfg, mkt_name, neutral_cwd)),
+            ("REQ-4", lambda: check_req4(cfg, mkt_name, manifest, neutral_cwd)),
+            ("REQ-5", lambda: check_req5(cfg, mkt_name, manifest, available_by_name, neutral_cwd)),
+            ("REQ-6", lambda: check_req6(cfg, mkt_name, manifest, available_by_name, neutral_cwd)),
+            ("REQ-7", lambda: check_req7(mkt_dir, manifest, available_by_name)),
+            ("REQ-8", lambda: check_req8(cfg, neutral_cwd)),
+        ]
+        for req, fn in checks:
+            try:
+                report(req, True, fn())
+            except CheckFailure as exc:
+                report(req, False, str(exc))
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
