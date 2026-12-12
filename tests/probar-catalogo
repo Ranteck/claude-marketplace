@@ -76,6 +76,8 @@ EXPECTED_INVENTORIES: dict[str, dict[str, set[str]]] = {
 
 OWN_MARKETPLACE_SOURCE = "https://github.com/Ranteck/project-supervisor.git"
 OWN_MARKETPLACE_NAME = "project-supervisor"
+CATALOG_NAME = "ranteck"
+HOUSE_RULES_INSTALL = "curl -fsSL https://raw.githubusercontent.com/Ranteck/house-rules/main/install.sh | sh"
 FORBIDDEN_PLUGINS_REQ5 = {"supervisar-orca"}
 FORBIDDEN_PLUGINS_REQ6: set[str] = set()
 FORBIDDEN_PLUGINS_REQ7 = {"house-rules"}
@@ -105,12 +107,15 @@ def run_cmd(
     cwd: Path,
     env: dict[str, str],
     shell: bool = False,
+    timeout: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
         cwd=str(cwd),
         env=env,
         shell=shell,
+        stdin=subprocess.DEVNULL,
+        timeout=timeout,
         text=True,
         capture_output=True,
         check=False,
@@ -189,7 +194,7 @@ def parse_and_validate_args(argv: list[str]) -> Config:
         if owner in (".", "..") or repo in (".", ".."):
             parser.error(f"fuente owner/repo inválida: {raw_src}")
         return Config(
-            source_arg=raw_src,
+            source_arg=f"https://github.com/{raw_src}.git",
             is_github=True,
             local_root=None,
             monorepo=monorepo_path,
@@ -275,7 +280,7 @@ def install_and_inspect(
     marketplace_name: str,
     plugin_name: str,
     neutral_cwd: Path,
-    on_installed: Callable[[dict[str, set[str]], str], None] | None = None,
+    on_installed: Callable[[dict[str, set[str]], str, dict[str, str]], None] | None = None,
 ) -> dict[str, set[str]]:
     """Install one plugin in a disposable CLAUDE_CONFIG_DIR and inspect via `claude plugin details`."""
     plugin_id = f"{plugin_name}@{marketplace_name}"
@@ -331,7 +336,7 @@ def install_and_inspect(
             )
         inventory = parse_plugin_details(det_res.stdout)
         if on_installed is not None:
-            on_installed(inventory, install_path)
+            on_installed(inventory, install_path, env)
         return inventory
 
 
@@ -363,8 +368,13 @@ def check_req1(
         mkt_items = json.loads(mkt_list_res.stdout)
         if not mkt_items:
             raise CheckFailure("marketplace list --json devolvió vacío tras add")
-        mkt_location = Path(mkt_items[0]["installLocation"])
-        listed_mkt_name = mkt_items[0]["name"]
+        mkt_item = next((m for m in mkt_items if m.get("name") == CATALOG_NAME), None)
+        if mkt_item is None:
+            raise CheckFailure(
+                f"marketplace '{CATALOG_NAME}' no aparece en marketplace list: {[m.get('name') for m in mkt_items]}"
+            )
+        mkt_location = Path(mkt_item["installLocation"])
+        listed_mkt_name = mkt_item["name"]
 
         validate_target = cfg.local_root if cfg.local_root is not None else mkt_location
         val_res = run_cmd(
@@ -429,14 +439,14 @@ def is_allowed_repo_path(path: str) -> bool:
 
 
 def check_req2(cfg: Config, manifest: dict, neutral_cwd: Path) -> str:
-    """Verify commit trees on `main` and external HTTPS sources in marketplace.json."""
+    """Verify commit trees on `main` and `HEAD` and external HTTPS sources in marketplace.json."""
     log_progress("Ejecutando REQ-2 (árboles de main y fuentes HTTPS)...")
     with tempfile.TemporaryDirectory(prefix="repo-req2-") as tmp_dir:
         if cfg.is_github:
             repo_dir = Path(tmp_dir) / "bare.git"
-            url = f"https://github.com/{cfg.source_arg}.git"
+            url = cfg.source_arg
             clone_res = run_cmd(
-                ["git", "clone", "--bare", "--branch", "main", "--single-branch", url, str(repo_dir)],
+                ["git", "clone", "--bare", url, str(repo_dir)],
                 cwd=neutral_cwd,
                 env=make_clean_env(),
             )
@@ -447,15 +457,15 @@ def check_req2(cfg: Config, manifest: dict, neutral_cwd: Path) -> str:
             repo_dir = cfg.local_root
 
         revs_res = run_cmd(
-            ["git", "-C", str(repo_dir), "rev-list", "main"],
+            ["git", "-C", str(repo_dir), "rev-list", "main", "HEAD"],
             cwd=neutral_cwd,
             env=make_clean_env(),
         )
         if revs_res.returncode != 0:
-            raise CheckFailure(f"no se pudo listar commits de main: {revs_res.stderr.strip()}")
+            raise CheckFailure(f"no se pudo listar commits de main y HEAD: {revs_res.stderr.strip()}")
         commits = [c.strip() for c in revs_res.stdout.splitlines() if c.strip()]
         if not commits:
-            raise CheckFailure("la rama main no tiene commits")
+            raise CheckFailure("main y HEAD no tienen commits")
 
         for sha in commits:
             tree_res = run_cmd(
@@ -490,7 +500,7 @@ def check_req2(cfg: Config, manifest: dict, neutral_cwd: Path) -> str:
             ):
                 raise CheckFailure(f"{name}: source.path inválido para git-subdir: {subpath!r}")
 
-    return f"{len(commits)} commit(s) en main con rutas permitidas y 8 fuentes url/git-subdir HTTPS"
+    return f"{len(commits)} commit(s) en main y HEAD con rutas permitidas y 8 fuentes url/git-subdir HTTPS"
 
 
 def assert_inventory(plugin: str, actual: dict[str, set[str]], expected: dict[str, set[str]]) -> None:
@@ -542,7 +552,7 @@ def check_req4(cfg: Config, mkt_name: str, manifest: dict, neutral_cwd: Path) ->
     marker = f"MARCADOR_INTENT_{uuid.uuid4().hex}"
     other_monorepo_skills = EXPECTED_INVENTORIES["project-supervisor"]["skills"] - {"ai-native-sdlc"}
 
-    def verify_hook(inv: dict[str, set[str]], install_path: str) -> None:
+    def verify_hook(inv: dict[str, set[str]], install_path: str, env: dict[str, str]) -> None:
         assert_inventory("ai-native-sdlc", inv, EXPECTED_INVENTORIES["ai-native-sdlc"])
         leaked = inv["skills"] & other_monorepo_skills
         if leaked:
@@ -567,6 +577,39 @@ def check_req4(cfg: Config, mkt_name: str, manifest: dict, neutral_cwd: Path) ->
                     f"el marcador apareció {count} veces en salida del hook (esperado: 1)"
                 )
 
+            # Sesión real: sin login termina con código 1 tras el hook, por eso solo se leen los eventos.
+            try:
+                sess = run_cmd(
+                    [
+                        "claude", "-p", "hola", "--output-format", "stream-json",
+                        "--verbose", "--include-hook-events",
+                    ],
+                    cwd=proj,
+                    env=env,
+                    timeout=180,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise CheckFailure("la sesión headless de REQ-4 excedió 180 s") from exc
+            responses = []
+            for line in sess.stdout.splitlines():
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if (
+                    isinstance(event, dict)
+                    and event.get("type") == "system"
+                    and event.get("subtype") == "hook_response"
+                    and event.get("hook_event") == "SessionStart"
+                ):
+                    responses.append(event)
+            with_marker = [e for e in responses if marker in str(e.get("output", ""))]
+            if len(responses) != 1 or len(with_marker) != 1:
+                raise CheckFailure(
+                    f"sesión real: {len(responses)} respuesta(s) de hook SessionStart, "
+                    f"{len(with_marker)} con el marcador (esperado: 1 y 1); stderr={sess.stderr.strip()[:200]!r}"
+                )
+
     install_and_inspect(
         cfg.source_arg,
         mkt_name,
@@ -574,7 +617,7 @@ def check_req4(cfg: Config, mkt_name: str, manifest: dict, neutral_cwd: Path) ->
         neutral_cwd,
         on_installed=verify_hook,
     )
-    return "skill ai-native-sdlc aislada y hook SessionStart emitió el marcador exactamente 1 vez"
+    return "skill ai-native-sdlc aislada y hook SessionStart emitió el marcador exactamente 1 vez, a mano y en sesión headless real"
 
 
 def check_req5(
@@ -638,13 +681,15 @@ def check_req7(
     if missing_plugins:
         raise CheckFailure(f"README no nombra plugins: {missing_plugins}")
 
-    has_house_rules_import = (
-        "house-rules" in text
-        and "install.sh" in text
-        and "@" in text
-    )
-    if not has_house_rules_import:
-        raise CheckFailure("README no incluye comando de install.sh e import @ de house-rules")
+    if "/plugin install house-rules" in text:
+        raise CheckFailure("README ofrece house-rules como plugin (/plugin install house-rules)")
+    sections = re.split(r"(?m)^## ", text)
+    house = next((sec for sec in sections if sec.startswith("House Rules")), None)
+    if house is None:
+        raise CheckFailure("README sin sección '## House Rules'")
+    for needle in (HOUSE_RULES_INSTALL, "@HOUSE-RULES.md"):
+        if needle not in house:
+            raise CheckFailure(f"sección House Rules sin {needle!r}")
 
     # Check each warning on individual lines/paragraphs so the plugin table cannot falsely satisfy them.
     has_dup_warning = any(
