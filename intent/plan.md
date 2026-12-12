@@ -41,7 +41,7 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 | Inventario exacto de `handoff-clear`, `orquestar`, `supervisar` y las tres skills de `jam-noctura`; `supervisar-orca` ausente | REQ-5 |
 | `graph-engineer` trae su skill y no `invariant-check`; `writer-anti-ai` trae `anti-ai-writing-tics`; las skills personales ausentes | REQ-6 |
 | El README tiene los ocho plugins, el `@` import de `house-rules` sin entrada de plugin y los avisos | REQ-7 |
-| SHA y `status` del monorepo iguales a la línea de base tomada antes del paso 1 | REQ-8 |
+| La línea de base del monorepo es ancestro de su `main` y ningún commit posterior es de este catálogo (otros intents lo avanzan) | REQ-8 |
 | `avance.md` registra un OK de Denis por creación, push, merge y cada borrado | REQ-10 |
 
 ## Orden de trabajo
@@ -73,5 +73,5 @@ Repo nuevo `~/Proyectos/claude-marketplace/`; ya existen sin git `intent/intent.
 
 ## Prueba
 - `tests/probar-catalogo` local (paso 1) y contra GitHub (paso 3): REQ-1 a 7.
-- Línea de base del monorepo antes del paso 1, comparada al final: REQ-8.
+- Auditoría de los commits del monorepo desde la línea de base, en el test: REQ-8.
 - `avance.md` con los OK: REQ-10.

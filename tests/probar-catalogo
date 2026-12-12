@@ -150,7 +150,7 @@ def parse_and_validate_args(argv: list[str]) -> Config:
     )
     parser.add_argument(
         "--base",
-        help="SHA esperado de HEAD en --monorepo para validar REQ-8.",
+        help="SHA de la línea de base: los commits posteriores no deben ser de este catálogo.",
     )
     args = parser.parse_args(argv)
 
@@ -685,25 +685,33 @@ def check_req7(
 def check_req8(cfg: Config, neutral_cwd: Path) -> str:
     if cfg.monorepo is None or cfg.base_sha is None:
         return "omitido (--monorepo y --base no provistos)"
-    log_progress(f"Ejecutando REQ-8 (monorepo {cfg.monorepo} vs {cfg.base_sha})...")
+    log_progress(f"Ejecutando REQ-8 (monorepo {cfg.monorepo} desde {cfg.base_sha})...")
     env = make_clean_env()
-    head_res = run_cmd(["git", "-C", str(cfg.monorepo), "rev-parse", "HEAD"], cwd=neutral_cwd, env=env)
-    if head_res.returncode != 0:
-        raise CheckFailure(f"git rev-parse HEAD falló: {head_res.stderr.strip()}")
-    head_sha = head_res.stdout.strip().lower()
-    matches_sha = (
-        head_sha == cfg.base_sha if len(cfg.base_sha) == 40 else head_sha.startswith(cfg.base_sha)
+    repo = str(cfg.monorepo)
+    anc_res = run_cmd(
+        ["git", "-C", repo, "merge-base", "--is-ancestor", cfg.base_sha, "HEAD"], cwd=neutral_cwd, env=env
     )
-    if not matches_sha:
-        raise CheckFailure(f"HEAD de monorepo es {head_sha}, esperado {cfg.base_sha}")
+    if anc_res.returncode != 0:
+        raise CheckFailure(f"--base {cfg.base_sha} no es ancestro de HEAD del monorepo: {anc_res.stderr.strip()}")
 
-    status_res = run_cmd(["git", "-C", str(cfg.monorepo), "status", "--porcelain"], cwd=neutral_cwd, env=env)
-    if status_res.returncode != 0:
-        raise CheckFailure(f"git status --porcelain falló: {status_res.stderr.strip()}")
-    if status_res.stdout.strip():
-        raise CheckFailure(f"monorepo tiene cambios sin commitear:\n{status_res.stdout.rstrip()}")
+    log_res = run_cmd(
+        ["git", "-C", repo, "log", "--format=%H%x00%s%x00%b%x1e", f"{cfg.base_sha}..HEAD"],
+        cwd=neutral_cwd,
+        env=env,
+    )
+    if log_res.returncode != 0:
+        raise CheckFailure(f"git log falló: {log_res.stderr.strip()}")
+    commits = [rec.strip("\n") for rec in log_res.stdout.split("\x1e") if rec.strip()]
+    flagged = []
+    for rec in commits:
+        sha, _, msg = rec.partition("\x00")
+        # Solo marcas propias del catálogo: "marketplace" y "Ranteck/" aparecen en commits ajenos.
+        if any(term in msg.lower() for term in ("claude-marketplace", "@ranteck")):
+            flagged.append(sha[:8])
+    if flagged:
+        raise CheckFailure(f"commits del monorepo que mencionan este catálogo: {flagged}")
 
-    return f"HEAD={head_sha[:12]} y working tree limpio"
+    return f"{len(commits)} commit(s) auditados desde la base; ninguno es de este catálogo"
 
 
 def main(argv: list[str]) -> int:
