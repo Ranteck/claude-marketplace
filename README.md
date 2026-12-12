@@ -23,8 +23,11 @@ In Claude Code, add the marketplace once:
 
 ## Plugin notes
 
-- Choose one installation of `project-supervisor`: this marketplace or its own marketplace. Keep its standalone components out of the same profile to avoid duplicate skills and hooks.
-- Standalone `supervisar` also needs `ai-native-sdlc` and `handoff-clear`. It cannot resolve their paths automatically.
+- Choose one installation of `project-supervisor`: this marketplace or its own marketplace. Keep its standalone components out of the same profile to avoid duplicate skills and hooks. Installing the same plugin from this marketplace and from its own marketplace (for example `orquestar`) loads only one of them.
+- For the full supervision workflow, install `project-supervisor`. Standalone `supervisar` also needs `ai-native-sdlc` and `handoff-clear` from this marketplace. Their paths are resolved from the `installPath` that `claude plugin list --json` reports, because the fallbacks in `supervisar` look for bundle paths and `handoff-clear@supervisar`.
+- `supervisar` requires [Orca](https://github.com/stablyai/orca) and the Orca plugin [`supervisar-orca`](https://github.com/Ranteck/supervisar-orca), which is not in this catalog.
+- `jam-noctura` (also bundled in `project-supervisor`) is Linux only: it shuts down with `shutdown -P`. Its `despertador-limite` skill reads the Claude OAuth token from the profile's `.credentials.json` to query usage.
+- Several skills (`ai-native-sdlc`, `orquestar`, `supervisar`, `jam-noctura`, `handoff-clear`) and the text of the intent hook are in Spanish.
 - The `supervisar` and `handoff-clear` manifests pin `version` to `0.1.0`. Existing installations receive updates only after that version changes.
 - Invoke Graph Engineer with `/graph-engineer:graph-engineer`. Its default backend requires an authenticated OpenAI Codex plugin. Follow the setup commands and check for `Status: ready`. [Graph Engineer prerequisites](https://github.com/Ranteck/graph-engineer/blob/develop/skills/graph-engineer/SKILL.md#prerequisite)
 
@@ -37,6 +40,8 @@ curl -fsSL https://raw.githubusercontent.com/Ranteck/house-rules/main/install.sh
 ```
 
 The installer adds `@HOUSE-RULES.md` and `@AI-NATIVE-SDLC.md` imports to your profile's `CLAUDE.md`. Start a new Claude Code session to load them.
+
+Each run replaces `HOUSE-RULES.md` and `AI-NATIVE-SDLC.md` in your profile (`${CLAUDE_CONFIG_DIR:-~/.claude}`) without a backup, so put your own changes in `CLAUDE.md`, not in those files. The rules apply to every project. `AI-NATIVE-SDLC.md` is in Spanish.
 
 ## License
 
